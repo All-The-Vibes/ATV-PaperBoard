@@ -360,7 +360,10 @@ def _cmd_copilot_post_tool_use(args: argparse.Namespace, harness: str) -> int:
     return 0
 
 
-_SKIP_PATH_PARTS = frozenset({"docs", ".github"})
+# Filename-prefix skiplist for the auto-render / suggestion classifier.
+# Keep README and CHANGELOG out of the auto-render path even when they happen
+# to contain a numeric table — they're conventionally human-curated documents,
+# not data artifacts.
 _SKIP_NAME_PREFIXES = ("README", "CHANGELOG")
 
 
@@ -392,11 +395,16 @@ def _is_artifact_candidate(tool_output: str, harness: str) -> bool:
         # Best-effort: if resolve fails we fall through to the prefix checks.
         out_path = Path(tool_output)
 
-    # Rule 2: path-component skiplist + filename-prefix skiplist. Use Path.parts
-    # so the match is independent of separator (``/`` vs ``\``) and case-folded
-    # on platforms where the filesystem is case-insensitive.
-    parts_lower = {p.lower() for p in out_path.parts}
-    if _SKIP_PATH_PARTS & parts_lower:
+    # Rule 2: skip files inside any dot-folder (.git, .github, .venv, .idea,
+    # .pytest_cache, .vscode, .next, etc.). These are tool / IDE / VCS metadata
+    # directories — agent edits there are never "data artifacts". Use
+    # ``Path.parts`` so the check is separator-independent and applies at any
+    # depth. Only directory components are checked (``parts[:-1]``) so a
+    # dot-file at the root (``.brainstorm.md``) can still render if it
+    # otherwise qualifies. Filename-prefix skiplist still applies via
+    # ``_SKIP_NAME_PREFIXES`` (README, CHANGELOG).
+    parent_parts = out_path.parts[:-1]
+    if any(p.startswith(".") and len(p) > 1 for p in parent_parts):
         return False
     name_upper = out_path.name.upper()
     if any(name_upper.startswith(prefix) for prefix in _SKIP_NAME_PREFIXES):

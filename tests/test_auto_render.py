@@ -228,6 +228,86 @@ class TestAutoRenderDecoupledFromCooldown:
         )
 
 
+class TestDotFolderSkiplist:
+    """Files under any dot-folder (.git, .github, .venv, .idea, etc.) must
+    not auto-render; everything else (including ``docs/``) gets a shot."""
+
+    def test_docs_folder_renders(self, tmp_path, monkeypatch):
+        """``docs/`` is NOT a metadata folder — compound-engineering harnesses
+        commonly drop plans, brainstorms, and status dashboards there. A
+        file with a data table under docs/ must classify as a candidate."""
+        from core.cli import _is_artifact_candidate
+
+        monkeypatch.setenv("PAPERBOARD_ARTIFACT_DIR", str(tmp_path / "out"))
+        docs = tmp_path / "docs"
+        docs.mkdir()
+        target = docs / "status.md"
+        target.write_text(STATUS_DASHBOARD_MD, encoding="utf-8")
+
+        assert _is_artifact_candidate(str(target), "copilot-cli") is True
+
+    def test_dotgithub_skipped(self, tmp_path, monkeypatch):
+        """``.github/`` is a dot-folder — must skip."""
+        from core.cli import _is_artifact_candidate
+
+        monkeypatch.setenv("PAPERBOARD_ARTIFACT_DIR", str(tmp_path / "out"))
+        gh = tmp_path / ".github"
+        gh.mkdir()
+        target = gh / "status.md"
+        target.write_text(STATUS_DASHBOARD_MD, encoding="utf-8")
+
+        assert _is_artifact_candidate(str(target), "copilot-cli") is False
+
+    def test_dotvenv_skipped(self, tmp_path, monkeypatch):
+        """Generic dot-folder (.venv, .idea, .pytest_cache, ...) — must skip."""
+        from core.cli import _is_artifact_candidate
+
+        monkeypatch.setenv("PAPERBOARD_ARTIFACT_DIR", str(tmp_path / "out"))
+        venv = tmp_path / ".venv" / "lib"
+        venv.mkdir(parents=True)
+        target = venv / "data.md"
+        target.write_text(STATUS_DASHBOARD_MD, encoding="utf-8")
+
+        assert _is_artifact_candidate(str(target), "copilot-cli") is False
+
+    def test_nested_dotfolder_at_any_depth_skipped(self, tmp_path, monkeypatch):
+        """Dot-folder match applies at any depth, not just the root."""
+        from core.cli import _is_artifact_candidate
+
+        monkeypatch.setenv("PAPERBOARD_ARTIFACT_DIR", str(tmp_path / "out"))
+        nested = tmp_path / "src" / ".cache" / "build"
+        nested.mkdir(parents=True)
+        target = nested / "status.md"
+        target.write_text(STATUS_DASHBOARD_MD, encoding="utf-8")
+
+        assert _is_artifact_candidate(str(target), "copilot-cli") is False
+
+    def test_dotfile_at_root_still_renders(self, tmp_path, monkeypatch):
+        """A dot-FILE (not folder) at the root is not the target of this
+        rule — let the data-table check decide. ``.brainstorm.md`` with a
+        valid status table should still classify as a candidate."""
+        from core.cli import _is_artifact_candidate
+
+        monkeypatch.setenv("PAPERBOARD_ARTIFACT_DIR", str(tmp_path / "out"))
+        target = tmp_path / ".brainstorm.md"
+        target.write_text(STATUS_DASHBOARD_MD, encoding="utf-8")
+
+        assert _is_artifact_candidate(str(target), "copilot-cli") is True
+
+    def test_folder_named_docs_subdir_renders(self, tmp_path, monkeypatch):
+        """``my-docs-source/`` (literal name, not a dot-folder) → must render.
+        Regression guard against substring-matching on ``docs``."""
+        from core.cli import _is_artifact_candidate
+
+        monkeypatch.setenv("PAPERBOARD_ARTIFACT_DIR", str(tmp_path / "out"))
+        custom = tmp_path / "my-docs-source"
+        custom.mkdir()
+        target = custom / "plan.md"
+        target.write_text(STATUS_DASHBOARD_MD, encoding="utf-8")
+
+        assert _is_artifact_candidate(str(target), "copilot-cli") is True
+
+
 class TestSpawnHelperShape:
     """The detached-spawn helper sets the right Popen kwargs on each platform."""
 
