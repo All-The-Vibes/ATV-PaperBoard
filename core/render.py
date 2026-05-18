@@ -7,7 +7,8 @@ Input contract:
   input_data['subtitle']  — optional, rendered as <h2> below title
   input_data['body_html'] — already-rendered HTML; takes precedence if present
   input_data['body_md']   — markdown; converted via a tiny built-in converter
-  input_data['rows']      — list of dicts; rendered as a table (column order = first-row keys)
+  input_data['rows']      — list of dicts, or list rows paired with input_data['columns'];
+                           rendered as a table (column order = first-row keys or columns)
 
 If none of body_html/body_md/rows is present, the body falls back to a
 formatted JSON dump so the artifact is still self-explanatory.
@@ -250,7 +251,7 @@ def tokens_from_export(export_dict: dict[str, Any], tier: str = "pico") -> dict[
 
     Args:
         export_dict: Raw dict from ``bridge.export(format='tailwind')``.
-        tier: ``'pico'`` or ``'daisy'``.
+        tier: ``'pico'``, ``'daisy'``, or ``'atv'``.
 
     Returns:
         Flat dict of CSS variable name → value (e.g. ``{'--pico-primary': '#3B82F6'}``).
@@ -443,8 +444,8 @@ def _default_body_html(input_data: dict[str, Any]) -> str:
         parts.append(_md_to_html(str(input_data["body_md"])))
         return "\n".join(parts)
 
-    rows = input_data.get("rows")
-    if rows and isinstance(rows, list) and len(rows) > 0 and isinstance(rows[0], dict):
+    rows = _coerce_rows_to_table(input_data)
+    if rows:
         parts.append(_rows_to_table(rows))
         return "\n".join(parts)
 
@@ -1161,7 +1162,54 @@ def _md_to_html(md: str) -> str:
     return '<div class="prose">\n' + "\n".join(html_lines) + "\n</div>"
 
 
-def _rows_to_table(rows: list[dict]) -> str:
+def _coerce_rows_to_table(input_data: dict[str, Any]) -> list[dict[str, Any]]:
+    """Return table rows for both documented row input shapes.
+
+    Supported:
+    - {"rows": [{"item": "paperboard", "status": "ok"}]}
+    - {"columns": ["item", "status"], "rows": [["paperboard", "ok"]]}
+
+    The second shape is the README quick-start shape. Without this coercion, the
+    renderer falls through to a JSON dump, which is technically valid HTML but
+    not what a user expects after piping a tiny table-shaped object.
+    """
+    rows = input_data.get("rows")
+    if not rows or not isinstance(rows, list):
+        return []
+
+    if isinstance(rows[0], dict):
+        return [row for row in rows if isinstance(row, dict)]
+
+    columns = input_data.get("columns")
+    if not isinstance(columns, list):
+        return []
+
+    normalized_headers = [str(column) for column in columns]
+    if not normalized_headers:
+        return []
+
+    sequence_rows = [
+        list(row) for row in rows
+        if isinstance(row, list | tuple)
+    ]
+    if not sequence_rows:
+        return []
+
+    max_width = max([len(normalized_headers), *(len(row) for row in sequence_rows)])
+    headers = normalized_headers + [
+        f"column_{idx + 1}" for idx in range(len(normalized_headers), max_width)
+    ]
+
+    table_rows: list[dict[str, Any]] = []
+    for row in sequence_rows:
+        table_rows.append({
+            header: row[idx] if idx < len(row) else ""
+            for idx, header in enumerate(headers)
+        })
+    return table_rows
+
+
+def _rows_to_table(rows: list[dict[str, Any]]) -> str:
     """Render a list of dicts as an HTML table with thead/tbody."""
     headers = list(rows[0].keys())
     th_cells = "".join(f"<th>{_html_lib.escape(str(h))}</th>" for h in headers)

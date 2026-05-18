@@ -1,0 +1,14 @@
+id: emil
+name: Emil
+description: Design-engineering polish style for UI critique, component behavior, and motion-aware artifacts.
+design: ../../designs/emil.DESIGN.md
+default_tier: atv
+aliases:
+  - kowalski
+  - emil-design-eng
+  - design-eng
+best_for:
+  - UI polish reviews
+  - component behavior notes
+  - animation decisions
+  - interaction specs

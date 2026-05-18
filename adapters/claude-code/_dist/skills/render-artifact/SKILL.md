@@ -16,7 +16,7 @@ This is the low-level render skill for adapters, hooks, and direct recovery work
 ## Usage
 
 ```
-paperboard render --input <path-or-> [--style paperboard|meridian|atv] [--design <name|path|url>] [--tier atv|pico|daisy] [--no-open]
+paperboard render --input <path-or-> [--style paperboard|meridian|atv|emil] [--design <name|path|url>] [--tier atv|pico|daisy] [--no-open]
 ```
 
 ## Style selection
@@ -26,6 +26,8 @@ paperboard render --input <path-or-> [--style paperboard|meridian|atv] [--design
 - **`meridian`** — editorial proposal and decision-doc style for plans, reviews, and memos.
 - **`atv`** — dense technical engineering style for reports, debugging notes, architecture
   docs, and comparisons.
+- **`emil`** — design-engineering polish style for UI critique, component behavior,
+  animation decisions, and interaction specs.
 
 Use `paperboard styles list` or `paperboard styles show <style>` to inspect the presets.
 

@@ -10,6 +10,15 @@ The current packaged version is in [`pyproject.toml`](pyproject.toml). The roadm
 
 ## [Unreleased]
 
+### Added
+- **Emil design-engineering style.** Added `--style emil` (aliases: `kowalski`, `emil-design-eng`, `design-eng`) for UI polish reviews, component behavior notes, animation decisions, and interaction specs. The repo includes an original PaperBoard DESIGN.md plus a lightweight skill shim that points agents to the style without vendoring the upstream skill body.
+
+### Fixed
+- README quick-start JSON using `columns` plus list-style `rows` now renders a real HTML table instead of falling back to a JSON dump.
+- The `atv` renderer now keeps PaperBoard semantic design tokens unmapped, so selected styles such as `emil` actually drive the template colors and typography.
+- Markdown proposal metadata (`Author`, `Status`, `Decision requested`) stays in topbar context instead of becoming the rendered lede paragraph.
+- Mobile markdown tables now stack cells and constrain long code snippets so UI-review artifacts do not clip horizontally.
+
 ## [0.1.4] — 2026-05-16
 
 ### Added

@@ -8,8 +8,9 @@
 
 Prefer the agent-facing PaperBoard command:
 
-    /paperboard <path> [--style paperboard|meridian|atv]
+    /paperboard <path> [--style paperboard|meridian|atv|emil]
     /paperboard path/to/proposal.md --style meridian
+    /paperboard path/to/ui-review.md --style emil
     /paperboard styles
     /paperboard gallery
 

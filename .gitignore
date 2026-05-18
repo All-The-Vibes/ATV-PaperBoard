@@ -37,6 +37,7 @@ paperboard-artifacts/
 
 # Session/research scratch (kept locally, not committed)
 .omc/
+.gstack/
 
 # Teaser workstream (separate)
 teaser/

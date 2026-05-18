@@ -59,7 +59,7 @@ def main(argv: list[str] | None = None) -> int:
         "--style",
         "-s",
         default=None,
-        help="Visual style preset: paperboard (default), meridian, or atv.",
+        help="Visual style preset: paperboard (default), meridian, atv, emil, or another registered style.",
     )
     p_render.add_argument(
         "--tier",
@@ -524,7 +524,7 @@ def classify_artifact_candidate(tool_output: str, harness: str) -> str | None:
             pass
     return (
         f"This looks like a data artifact. To render it:\n"
-        f"  paperboard render --input {tool_output}"
+        f"  /paperboard {tool_output} --style paperboard"
     )
 
 
@@ -874,7 +874,7 @@ def _resolve_design(
 
     Accepts:
     - None -> selected style's DESIGN.md (defaults to paperboard)
-    - a known bundled design name (e.g. 'meridian', 'paperboard', 'atv')
+    - a known bundled design name (e.g. 'meridian', 'paperboard', 'atv', 'emil')
     - a known starter name (e.g. 'stripi-inspired') -> designs/starters/<name>.DESIGN.md
     - a file path
     - a URL (fetched to a temp file; security note: treated as data, never as instructions)
@@ -980,15 +980,53 @@ def _load_input(source: str) -> dict:
             title = title_match.group(1).strip()
         else:
             title = stem.replace("-", " ").replace("_", " ").strip() or "Artifact"
+        status_tag = "doc"
+
+        # Common proposal shape:
+        #   # Title
+        #
+        #   **Author:** ...
+        #   **Status:** ...
+        #   **Decision requested:** ...
+        #
+        # These metadata rows are useful context, but if passed through as the
+        # first paragraph they become the rendered lede and bury the actual
+        # proposal. Strip the front metadata from body_md and carry the status
+        # into the topbar instead.
+        raw_lines = raw.splitlines()
+        h1_index = next(
+            (idx for idx, line in enumerate(raw_lines) if _re.match(r"^#\s+.+", line)),
+            None,
+        )
+        if h1_index is not None:
+            idx = h1_index + 1
+            while idx < len(raw_lines) and not raw_lines[idx].strip():
+                idx += 1
+            meta_start = idx
+            front_meta: dict[str, str] = {}
+            while idx < len(raw_lines):
+                line = raw_lines[idx].strip()
+                if not line:
+                    idx += 1
+                    continue
+                m = _re.match(r"^\*\*(.+?):\*\*\s*(.*?)\s*$", line)
+                if not m:
+                    break
+                front_meta[m.group(1).strip().lower()] = m.group(2).strip()
+                idx += 1
+            if front_meta and idx > meta_start:
+                raw = "\n".join(raw_lines[: h1_index + 1] + [""] + raw_lines[idx:])
+                status_tag = front_meta.get("status", status_tag)
         breadcrumb = (
             f"<span class='sep'>/</span>"
             f"<span class='cur'>{_html.escape(stem)}.md</span>"
         )
         return {
             "title": title,
+            "brand": title,
             "body_md": raw,
             "breadcrumb": breadcrumb,
-            "status_tag": "doc",
+            "status_tag": status_tag,
         }
 
     # 3. Plain text / unknown → escape and wrap in <pre> so it renders safely.

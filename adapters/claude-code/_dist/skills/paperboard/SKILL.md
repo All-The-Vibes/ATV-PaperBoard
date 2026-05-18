@@ -18,10 +18,11 @@ unless they explicitly want standalone/scripting usage.
 ## Agent command surface
 
 ```text
-/paperboard <path> [--style paperboard|meridian|atv]
+/paperboard <path> [--style paperboard|meridian|atv|emil]
 /paperboard path/to/file.md
 /paperboard path/to/proposal.md --style meridian
 /paperboard path/to/report.json --style atv
+/paperboard path/to/ui-review.md --style emil
 /paperboard styles
 /paperboard gallery
 ```
@@ -31,6 +32,8 @@ unless they explicitly want standalone/scripting usage.
 - `paperboard` is the default. Use it for general reports, simple docs, and tables.
 - `meridian` is for proposals, decision memos, plans, and reviews.
 - `atv` is for dense technical reports, debugging notes, architecture docs, and comparisons.
+- `emil` is for UI polish reviews, component behavior notes, interaction specs, and
+  motion-aware design-engineering artifacts.
 
 If the user omits `--style`, use `paperboard`.
 
@@ -48,6 +51,7 @@ Examples:
 paperboard render --input path/to/file.md --style paperboard
 paperboard render --input path/to/proposal.md --style meridian
 paperboard render --input path/to/report.json --style atv
+paperboard render --input path/to/ui-review.md --style emil
 paperboard styles list
 paperboard gallery
 ```
@@ -66,7 +70,7 @@ for a raw DESIGN.md override. `--design` wins over `--style`.
 
 ## Guardrails
 
-- Never silently choose `meridian` or `atv`; they are opt-in styles.
+- Never silently choose `meridian`, `atv`, or `emil`; they are opt-in styles.
 - Do not expose tier selection unless the user asks for advanced rendering behavior.
 - Do not auto-render README, CHANGELOG, `.github/`, or docs prose unless the user
   explicitly asks.

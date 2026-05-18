@@ -44,6 +44,21 @@ def test_rows_input_renders_table():
     assert "<td>4</td>" in html
 
 
+def test_readme_quick_start_columns_rows_shape_renders_table():
+    triple = _render({
+        "title": "Hello",
+        "columns": ["item", "status"],
+        "rows": [["paperboard", "ok"]],
+    })
+    html = triple["_html"]
+    assert "<table>" in html
+    assert "<th>item</th>" in html
+    assert "<th>status</th>" in html
+    assert "<td>paperboard</td>" in html
+    assert "<td>ok</td>" in html
+    assert "&quot;columns&quot;" not in html
+
+
 def test_body_md_input_converted():
     triple = _render({
         "title": "MD Test",

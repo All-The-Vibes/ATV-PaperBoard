@@ -134,6 +134,7 @@ then ask the agent to render a file with `/paperboard`.
 /paperboard path/to/file.md
 /paperboard path/to/proposal.md --style meridian
 /paperboard path/to/report.json --style atv
+/paperboard path/to/ui-review.md --style emil
 /paperboard styles
 /paperboard gallery
 ```
@@ -148,8 +149,10 @@ paperboard gallery
 ```
 
 Default style is `paperboard`. Use `meridian` for proposals and decision memos.
-Use `atv` for dense technical reports. Power users can still call the CLI
-directly for CI, scripting, debugging, or unsupported agents.
+Use `atv` for dense technical reports. Use `emil` for UI polish reviews,
+component behavior notes, animation decisions, and interaction specs. Power
+users can still call the CLI directly for CI, scripting, debugging, or
+unsupported agents.
 
 ## Quick start (standalone — no harness needed)
 
@@ -204,8 +207,9 @@ Most users should pick a style, not a raw renderer tier.
 paperboard render --style paperboard   # default
 paperboard render --style meridian     # proposals and decision memos
 paperboard render --style atv          # dense technical docs
+paperboard render --style emil         # UI polish and motion-aware review
 paperboard styles list
-paperboard styles show meridian
+paperboard styles show emil
 ```
 
 | Style | What it is for |
@@ -213,6 +217,7 @@ paperboard styles show meridian
 | `paperboard` | Default. Clean, neutral house style for shareable agent artifacts, simple docs, and tables. |
 | `meridian` | Editorial proposal and decision-doc style for plans, reviews, and memos that need to feel authored. |
 | `atv` | Dense technical engineering style for reports, debugging notes, architecture docs, and comparisons. |
+| `emil` | Emil Kowalski-inspired design-engineering style for UI polish reviews, component behavior notes, animation decisions, and interaction specs. |
 
 `--design <name|path|url>` is the advanced escape hatch and overrides `--style`.
 
@@ -350,7 +355,7 @@ The contract is hostile to a few specific failure modes:
 
 - This toolkit: Apache-2.0.
 - `@google/design.md@0.1.1` (pinned dev dep): Apache-2.0.
-- Starter designs in `designs/starters/` carry per-file `attribution:` frontmatter with `inspired_by`, `not_affiliated_with`, `source_repo`, `source_commit`, `source_license`, `redistributed_under`. The `test_starter_attribution.py` lint fails the build if any starter lacks the required keys.
+- Starter designs in `core/designs/starters/` carry per-file `attribution:` frontmatter with `inspired_by`, `not_affiliated_with`, `source_repo`, `source_commit`, `source_license`, `redistributed_under`. The `test_starter_attribution.py` lint fails the build if any starter lacks the required keys.
 
 ---
 
@@ -368,10 +373,27 @@ atv-paperboard/
 │   ├── gallery.py                           # compounding artifact
 │   ├── persist.py                           # harness-aware persistence paths
 │   ├── detect.py                            # auto-detect harness via env + fs heuristics
-│   └── cli.py                               # `paperboard` standalone CLI (universal)
+│   ├── cli.py                               # `paperboard` standalone CLI (universal)
+│   ├── designs/                             # bundled DESIGN.md contracts
+│   │   ├── paperboard.DESIGN.md             # default PaperBoard style
+│   │   ├── meridian.DESIGN.md               # editorial proposal / decision-doc style
+│   │   ├── atv.DESIGN.md                    # dense technical engineering style
+│   │   ├── emil.DESIGN.md                   # UI polish / interaction-design style
+│   │   └── starters/                        # stripi-, lin-ear-, vercel-inspired (attributed)
+│   ├── styles/                              # user-facing style registry entries
+│   │   ├── paperboard/style.yaml            # default style registry entry
+│   │   ├── meridian/style.yaml
+│   │   ├── atv/style.yaml
+│   │   └── emil/style.yaml
+│   └── templates/                           # bundled Jinja HTML templates
+│       ├── atv-tier.html.j2                 # default tier — dark designed-document
+│       ├── pico-tier.html.j2
+│       ├── daisy-tier.html.j2
+│       └── gallery.html.j2
 │
 ├── skills/                                  # SHARED SKILL.md payloads (3 harnesses portable)
 │   ├── paperboard/SKILL.md                  # preferred agent-facing /paperboard command
+│   ├── emil-design-eng/SKILL.md             # PaperBoard adapter for --style emil
 │   ├── render-artifact/SKILL.md
 │   ├── validate-artifact/SKILL.md
 │   ├── regenerate-artifact/SKILL.md
@@ -385,24 +407,6 @@ atv-paperboard/
 ├── recipes/                                 # CI/workflow recipes (not adapters)
 │   └── github-actions/                      # copilot-instructions.md + workflow.yml templates
 │
-├── designs/
-│   ├── paperboard.DESIGN.md                 # default PaperBoard style
-│   ├── meridian.DESIGN.md                   # editorial proposal / decision-doc style
-│   ├── atv.DESIGN.md                        # dense technical engineering style
-│   ├── starters/                            # stripi-, lin-ear-, vercel-inspired (attributed)
-│   └── glass.DESIGN.md                      # opt-in premium tier
-│
-├── styles/
-│   ├── paperboard/style.yaml                # default style registry entry
-│   ├── meridian/style.yaml
-│   └── atv/style.yaml
-│
-├── templates/
-│   ├── atv-tier.html.j2                     # default tier — dark designed-document
-│   ├── pico-tier.html.j2
-│   ├── daisy-tier.html.j2
-│   └── gallery.html.j2
-│
 ├── examples/                                # 3 real artifact triples + gallery
 └── tests/                                   # pytest coverage for core, CLI, adapters, and render fidelity
 ```
@@ -412,7 +416,7 @@ The same SKILL.md files end up inside Claude Code's `/plugin install`, Codex's `
 ## CLI surface used by the skills
 
 ```bash
-paperboard render [--style paperboard|meridian|atv] [--design <name|path|url>] [--tier atv|pico|daisy] [--input <path>]
+paperboard render [--style paperboard|meridian|atv|emil] [--design <name|path|url>] [--tier atv|pico|daisy] [--input <path>]
 paperboard styles list
 paperboard styles show <style>
 paperboard validate <slug>

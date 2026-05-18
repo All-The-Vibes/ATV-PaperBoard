@@ -38,9 +38,12 @@
     --glow-amber: rgba(241,177,59,0.06);
     --ease: cubic-bezier(0.16, 1, 0.3, 1);
     --ease-fast: cubic-bezier(0.23, 1, 0.32, 1);
-    --font-display: "Instrument Serif", Georgia, "Times New Roman", serif;
-    --font-body: "Inter", "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-    --font-mono: "JetBrains Mono", "Geist Mono", "SF Mono", Menlo, Consolas, monospace;
+    --font-display: {{ tokens.get('--font-family-heading', '"Instrument Serif", Georgia, "Times New Roman", serif') }};
+    --font-body: {{ tokens.get('--font-family-sans', tokens.get('--font-family', '"Inter", "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif')) }};
+    --font-mono: {{ tokens.get('--font-family-mono', '"JetBrains Mono", "Geist Mono", "SF Mono", Menlo, Consolas, monospace') }};
+    --font-size-body: {{ tokens.get('--font-size-base', tokens.get('--font-size', '15px')) }};
+    --font-size-heading: {{ tokens.get('--font-size-heading', '34px') }};
+    --font-size-mono: {{ tokens.get('--font-size-mono', '13px') }};
   }
 
   * { box-sizing: border-box; }
@@ -50,7 +53,7 @@
     font-family: var(--font-body);
     font-feature-settings: "cv01", "ss03", "ss01";
     color: var(--text-1);
-    font-size: 15px;
+    font-size: var(--font-size-body);
     line-height: 1.55;
     letter-spacing: -0.005em;
     -webkit-font-smoothing: antialiased;
@@ -73,7 +76,7 @@
   a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 2px; }
 
   code {
-    font-family: "Geist Mono", "JetBrains Mono", monospace;
+    font-family: var(--font-mono);
     font-size: 0.875em;
     background: rgba(255,255,255,0.04);
     padding: 1.5px 6px;
@@ -385,7 +388,7 @@
   @media (max-width: 640px) {
     .topbar { padding: 0 16px; }
     .topbar .crumb { display: none; }
-    .wrap { padding: 0 32px; }
+    .wrap { padding: 0 16px; }
     .hero { padding: 56px 0 48px; }
     .hero h1 { font-size: clamp(38px, 12vw, 56px); }
     .hero .sub { font-size: 16px; }
@@ -696,6 +699,7 @@
   /* GFM tables = polished props grid. */
   .prose table.md {
     width: 100%; border-collapse: collapse;
+    table-layout: fixed;
     margin: 28px 0;
     border: 1px solid var(--line);
     border-radius: 12px; overflow: hidden;
@@ -714,13 +718,24 @@
     border-right: 1px solid var(--line);
     vertical-align: top;
     font-size: 14px; line-height: 1.55; color: var(--text-2);
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    min-width: 0;
   }
   .prose table.md td:last-child { border-right: 0; }
   .prose table.md tr:last-child td { border-bottom: 0; }
   @media (hover: hover) and (pointer: fine) {
     .prose table.md tr:hover td { background: rgba(255,255,255,0.015); }
   }
-  .prose table.md code { font-size: 12.5px; padding: 1px 5px; }
+  .prose table.md code {
+    display: inline-block;
+    font-size: 12.5px;
+    padding: 1px 5px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    word-break: break-all;
+    max-width: 100%;
+  }
   .prose table.md strong { color: var(--text-1); }
 
   /* Raw proposal primitives inside markdown-rendered docs. */
@@ -790,8 +805,15 @@
   }
 
   @media (max-width: 640px) {
-    .prose { padding: 52px 0 20px; }
-    .prose > h1:first-child { font-size: clamp(42px, 13vw, 58px); }
+    .prose {
+      padding: 52px 0 20px;
+      max-width: 100%;
+      overflow-x: hidden;
+    }
+    .prose > h1:first-child {
+      font-size: clamp(34px, 11vw, 48px);
+      overflow-wrap: anywhere;
+    }
     .prose > h1:first-child + p {
       margin-bottom: 42px;
       padding-bottom: 42px;
@@ -807,7 +829,12 @@
       overflow-x: hidden;
       font-size: 11.5px;
     }
-    .prose table.md { display: block; }
+    .prose table.md {
+      display: block;
+      width: calc(100vw - 64px);
+      max-width: calc(100vw - 64px);
+      overflow: hidden;
+    }
     .prose table.md thead { display: none; }
     .prose table.md tbody, .prose table.md tr, .prose table.md td {
       display: block;
@@ -816,14 +843,25 @@
     .prose table.md tr { border-bottom: 1px solid var(--line); }
     .prose table.md tr:last-child { border-bottom: 0; }
     .prose table.md td {
-      display: grid;
-      grid-template-columns: minmax(104px, 0.42fr) 1fr;
-      gap: 14px;
+      display: block;
       border-right: 0;
       border-bottom: 1px solid var(--line);
+      max-width: 100%;
+      min-width: 0;
+    }
+    .prose table.md code {
+      display: block;
+      width: 100%;
+      box-sizing: border-box;
+      font-size: 9.5px;
+      padding: 1px 4px;
+      white-space: normal;
+      word-break: break-all;
     }
     .prose table.md td[data-label]::before {
       content: attr(data-label);
+      display: block;
+      margin-bottom: 8px;
       font-family: var(--font-mono);
       font-size: 10px;
       letter-spacing: 0.1em;

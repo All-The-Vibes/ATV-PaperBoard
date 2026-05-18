@@ -12,7 +12,7 @@ from pathlib import Path
 import yaml
 
 DEFAULT_STYLE_ID = "paperboard"
-STYLE_ORDER = ("paperboard", "meridian", "atv")
+STYLE_ORDER = ("paperboard", "meridian", "atv", "emil")
 STYLE_ROOT = Path(__file__).parent / "styles"
 
 
