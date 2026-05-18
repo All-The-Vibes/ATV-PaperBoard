@@ -5,8 +5,8 @@
       {
         "type": "command",
         "matcher": "^(create|edit)$",
-        "bash": "paperboard copilot-post-tool-use",
-        "powershell": "paperboard copilot-post-tool-use",
+        "bash": "paperboard copilot-post-tool-use --auto-render",
+        "powershell": "paperboard copilot-post-tool-use --auto-render",
         "timeoutSec": 30,
         "env": {
           "PAPERBOARD_HARNESS": "copilot-cli"

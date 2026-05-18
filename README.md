@@ -4,14 +4,12 @@
 >
 > Drop it into **Claude Code**, **Codex CLI**, or **GitHub Copilot CLI** and your agent stops dumping markdown into the chat — it emits paired `.html` + `.DESIGN.md` artifacts governed by Google's [DESIGN.md spec](https://github.com/google-labs-code/design.md), persisted to disk, and rolled into a compounding gallery you can actually share.
 
-<p align="center">
-  <a href="assets/paperboard-teaser.mp4">
-    <img src="assets/paperboard-teaser-poster.jpg" alt="ATV Paperboard teaser poster" width="720">
-  </a>
-</p>
+<!-- Inline-playable on github.com — keep this URL bare and on its own line. -->
+
+https://github.com/user-attachments/assets/47a1c38e-58ae-4eac-8841-790181c2e3f3
 
 <p align="center">
-  <sub><strong><a href="assets/paperboard-teaser.mp4">▶ Open the 60-second teaser</a></strong></sub>
+  <sub><strong><a href="assets/paperboard-teaser.mp4">▶ Fallback: open the 60-second teaser file</a></strong></sub>
 </p>
 
 ---
@@ -58,6 +56,8 @@ It's the same toolkit, the same contract, the same `core/` Python package — wi
 | **Render** | Single-file HTML → loopback HTTP server → auto-opens a browser tab (skipped in headless/remote) | `paperboard render --input data.json` → triple on disk + tab in <2s |
 | **Persist** | Writes `{name}.html` + `{name}.DESIGN.md` + `{name}.meta.yaml` to the harness-resolved persistence path | After 3 emissions → 3 triples at the right path for that harness |
 | **Compound** | Auto-regenerates a `gallery.html` that reflects every prior artifact, governed by its own DESIGN.md | Add a new artifact → gallery reflects it within 1s, gallery's own lint passes |
+
+> **Auto-render** (native plugin paths): when the agent writes a candidate file (`*.md` / `*.json` outside any dot-folder like `.git`, `.github`, `.venv`, and outside the artifact dir), the `postToolUse` hook spawns `paperboard render --input <file> --no-open` as a detached subprocess so all four pillars fire regardless of whether the agent acts on the suggestion. Set `PAPERBOARD_AUTO_RENDER=0` to disable.
 
 ---
 
@@ -225,6 +225,31 @@ Three Jinja2 templates ship out of the box:
 - **`daisy-tier`** — richer component palette via [daisyUI](https://daisyui.com/). Use for marketing-grade hero artifacts.
 
 Both consume the same design tokens via a **token-rename layer** in `core/render.py` that bridges `@google/design.md export tailwind` output to each framework's CSS variables (`--pico-primary` for Pico, `--p` for daisyUI). Adding a new tier = new Jinja template + new rename block; no changes to validation or persistence.
+
+### Supported markdown features (input `body_md` / `.md` files)
+
+When you feed a `.md` file or `body_md` JSON field, paperboard runs a small built-in markdown converter. The subset is chosen to match what the design contract can token-trace and to keep the rendered HTML reviewable as a static file. **Anything outside this list passes through unchanged** — useful for plain text, but no fancy renderer kicks in.
+
+| Feature | Supported | Notes |
+| --- | --- | --- |
+| `# H1` – `###### H6` | ✅ | All six ATX heading levels render as `<hN>` tags; h5/h6 inherit type without dedicated styles |
+| `**bold**`, `*italic*`, `` `code` `` | ✅ | Inline emphasis + code spans |
+| `[text](url)` | ✅ | Autolinks `<https://...>` also work |
+| `![alt](url)` | ✅ | Images |
+| `- item` / `* item` / `1. item` | ✅ | Unordered and ordered lists |
+| `> quote` | ✅ | Blockquotes |
+| ` ``` ` fenced code blocks | ✅ | Language hint preserved as `class="language-<lang>"` |
+| `---` horizontal rule | ✅ | Renders as `<hr>` |
+| Pipe tables (GFM) | ✅ | `\| col \| col \|` with header separator |
+| YAML frontmatter `---\n...\n---` | ✅ | Stripped before parsing; not rendered |
+| Task lists `- [ ]` / `- [x]` | ❌ | Rendered as literal `[ ]`/`[x]` text |
+| Strikethrough `~~text~~` | ❌ | Renders as `~~text~~` |
+| Footnotes `[^1]` | ❌ | Renders as literal text |
+| Definition lists | ❌ | Renders as paragraphs |
+| Mermaid / KaTeX / mathjax | ❌ | Fenced blocks remain `<pre><code>` |
+| Raw HTML inside markdown | ⚠️  Pass-through | Not sanitized; trust the agent that wrote it |
+
+For richer compositions, use the **sections schema** (`hero`, `sec`, `stack-list`, `q-list`, `dep-list`, `steps`, `callout`, etc.) consumed by the atv tier. The sections schema is what gives you proper editorial typography, color-strip motifs, fit-rows, and the rest of the Linear-grade layout vocabulary; markdown is the lowest-friction input path but trades richness for portability.
 
 ### Auto-detection — `core/detect.py`
 
@@ -398,6 +423,31 @@ paperboard doctor                                     # diagnose install
 ```
 
 Every command resolves the harness via `detect_harness()` first, then routes to the harness-appropriate persistence path. Browser-open is guarded by `CLAUDE_CODE_REMOTE` / `GITHUB_ACTIONS` / no-display heuristics so headless and remote sessions don't try to pop a tab.
+
+## Optional artifact lint
+
+If Node.js is available, paperboard ships an optional anti-pattern lint pass
+backed by [pbakaus/impeccable](https://github.com/pbakaus/impeccable) (Apache 2.0).
+
+```sh
+npm install
+npm run lint:artifacts                       # lints examples/output/
+```
+
+Or invoke the wrappers directly:
+
+```sh
+./scripts/lint-artifacts.sh path/to/*.html   # POSIX
+```
+
+```powershell
+.\scripts\lint-artifacts.ps1 -Targets path\to\file.html   # Windows
+```
+
+The lint runs against generated HTML artifacts after `paperboard render`. The
+core Python CLI does NOT invoke npm — lint is a separate opt-in step. Exit
+code is non-zero if Critical/High issues are found, so CI can gate on it.
+See `core/designs/impeccable-context/` for the underlying doctrine.
 
 ## Roadmap
 

@@ -4,7 +4,7 @@
       "matcher": "Write",
       "hooks": [{
         "type": "command",
-        "command": "paperboard detect-artifact-candidate \"${TOOL_OUTPUT}\"",
+        "command": "paperboard detect-artifact-candidate --auto-render \"${TOOL_OUTPUT}\"",
         "timeout": 2
       }]
     }]
