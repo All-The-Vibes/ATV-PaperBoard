@@ -221,3 +221,50 @@ def test_atv_proposal_components_render():
     assert 'class="option-card proposed"' in html
     assert 'class="file-tree"' in html
     assert 'data-label="status"' in html
+
+
+def test_atv_template_css_braces_are_balanced():
+    """Regression: the atv template should not emit stray CSS braces."""
+    triple = _render(
+        {"title": "Balanced CSS", "body_html": "<p>hello</p>"},
+        design=PAPERBOARD_DESIGN,
+        tier="atv",
+    )
+    html = triple["_html"]
+    style = html.split("<style>", 1)[1].split("</style>", 1)[0]
+
+    assert style.count("{") == style.count("}")
+
+
+def test_new_proposal_sections_escape_undocumented_html_fields():
+    """Regression: new section text fields must not execute raw HTML by default."""
+    payload = '<img src=x onerror="alert(1)">'
+    triple = _render(
+        {
+            "title": "Escaping Test",
+            "sections": [
+                {
+                    "kind": "option-cards",
+                    "rows": [
+                        {
+                            "label": "Option X",
+                            "title": "Raw HTML",
+                            "body": payload,
+                            "verdict": payload,
+                        },
+                    ],
+                },
+                {
+                    "kind": "file-tree",
+                    "rows": [{"path": "repo/", "note": payload, "kind": "dir"}],
+                },
+            ],
+        },
+        design=PAPERBOARD_DESIGN,
+        tier="atv",
+    )
+    html = triple["_html"]
+
+    assert payload not in html
+    assert '<img src=x onerror="alert(1)">' not in html
+    assert '&lt;img src=x onerror=&quot;alert(1)&quot;&gt;' in html

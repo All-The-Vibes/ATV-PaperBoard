@@ -663,12 +663,12 @@ def _emit_option_cards(s: dict[str, Any]) -> str:
         proposed = bool(r.get("proposed", False))
         cls = "option-card proposed" if proposed else "option-card"
         badge = '<span class="option-badge">Proposed</span>' if proposed else ""
-        verdict_html = f'<div class="option-verdict">{verdict}</div>' if verdict else ""
+        verdict_html = f'<div class="option-verdict">{_e(verdict)}</div>' if verdict else ""
         cards.append(
             f'<article class="{cls}">'
             f'<div class="option-label"><span>{_e(label)}</span>{badge}</div>'
             f'<h3>{_e(title)}</h3>'
-            f'<p>{body}</p>'
+            f'<p>{_e(body)}</p>'
             f'{verdict_html}'
             f'</article>'
         )
@@ -697,7 +697,7 @@ def _emit_file_tree(s: dict[str, Any]) -> str:
         row_html.append(
             f'<div class="file-tree-row">'
             f'<div class="file-tree-path" style="--depth:{depth}">{kind_html}{_e(path)}</div>'
-            f'<div class="file-tree-note">{note}</div>'
+            f'<div class="file-tree-note">{_e(note)}</div>'
             f'</div>'
         )
     return f'<div class="file-tree">{"".join(row_html)}</div>'
@@ -1190,7 +1190,7 @@ def _coerce_rows_to_table(input_data: dict[str, Any]) -> list[dict[str, Any]]:
 
     sequence_rows = [
         list(row) for row in rows
-        if isinstance(row, list | tuple)
+        if isinstance(row, (list, tuple))
     ]
     if not sequence_rows:
         return []

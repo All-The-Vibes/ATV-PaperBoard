@@ -13,6 +13,11 @@ EMIL_SKILL = REPO_ROOT / "skills" / "emil-design-eng" / "SKILL.md"
 ROOT_SKILL = REPO_ROOT / "SKILL.md"
 RENDER_ARTIFACT_SKILL = REPO_ROOT / "skills" / "render-artifact" / "SKILL.md"
 CODEX_AGENTS_TEMPLATE = REPO_ROOT / "adapters" / "codex" / "AGENTS.md.template"
+RENDER_ARTIFACT_SKILL_PATHS = [
+    RENDER_ARTIFACT_SKILL,
+    REPO_ROOT / "adapters" / "claude-code" / "_dist" / "skills" / "render-artifact" / "SKILL.md",
+    REPO_ROOT / "adapters" / "copilot-cli" / "_dist" / "skills" / "render-artifact" / "SKILL.md",
+]
 ADAPTER_DIST_SKILLS = [
     REPO_ROOT / "adapters" / "claude-code" / "_dist" / "skills" / "paperboard" / "SKILL.md",
     REPO_ROOT / "adapters" / "copilot-cli" / "_dist" / "skills" / "paperboard" / "SKILL.md",
@@ -100,6 +105,21 @@ def test_low_level_render_skill_points_agents_to_paperboard_skill() -> None:
     assert "/paperboard" in text
     assert "preferred" in text.lower()
     assert "low-level" in text.lower()
+
+
+def test_render_artifact_skill_lists_all_section_kinds() -> None:
+    from core.section_schema import list_kinds
+
+    kinds = list_kinds()
+    assert len(kinds) == 18
+
+    for skill_path in RENDER_ARTIFACT_SKILL_PATHS:
+        text = skill_path.read_text(encoding="utf-8")
+        assert "18" in text
+        assert "one of 15 emitters" not in text
+        assert "list all 15 kinds" not in text
+        for kind in kinds:
+            assert kind in text, f"{skill_path} missing section kind {kind}"
 
 
 def test_readme_leads_with_agent_first_usage_before_standalone_cli() -> None:

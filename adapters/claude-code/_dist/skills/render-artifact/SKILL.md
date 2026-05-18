@@ -67,7 +67,7 @@ designed-document treatment (hero strip, numbered sections, accent typography).
 ### 1. Section graph — **use this for almost everything**
 
 JSON with a top-level `sections: [...]` array. Each entry has a `kind` that maps
-to one of 15 emitters. Run `paperboard schema` to see them all, or
+to one of 18 emitters. Run `paperboard schema` to see them all, or
 `paperboard schema --kind <name>` for fields + an example payload.
 
 ```json
@@ -83,8 +83,8 @@ to one of 15 emitters. Run `paperboard schema` to see them all, or
 
 Available kinds (see `paperboard schema` for full input shape per kind):
 `hero`, `sec`, `stack-list`, `dep-list`, `q-list`, `steps`, `code-shell`,
-`color-strip`, `fit-row`, `anti`, `checklist`, `callout`, `subhead`,
-`props-table`, `status-table`.
+`decision-card`, `option-cards`, `file-tree`, `color-strip`, `fit-row`, `anti`,
+`checklist`, `callout`, `subhead`, `props-table`, `status-table`.
 
 ### 2. Simple table — `{title, subtitle, rows}`
 
@@ -104,7 +104,7 @@ No hero, no sections.
 ## Discover the schema before constructing JSON
 
 ```
-paperboard schema                       # list all 15 kinds
+paperboard schema                       # list all 18 kinds
 paperboard schema --kind hero           # detail + example for one kind
 paperboard schema --format json         # full machine-readable dump
 ```
