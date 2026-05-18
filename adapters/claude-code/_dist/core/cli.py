@@ -101,14 +101,32 @@ def main(argv: list[str] | None = None) -> int:
         help="PostToolUse hook helper — checks if Write output is an artifact candidate",
     )
     p_detect.add_argument("tool_output", nargs="?", default="", help="TOOL_OUTPUT JSON string")
+    p_detect.add_argument(
+        "--auto-render",
+        action="store_true",
+        help=(
+            "Spawn a detached `paperboard render --no-open` for candidate files "
+            "so the triple is produced without waiting for the agent to invoke "
+            "render itself. Honors PAPERBOARD_AUTO_RENDER=0 as a kill switch."
+        ),
+    )
 
     # copilot-post-tool-use (Copilot CLI hook helper; stdin-JSON, fail-open)
-    sub.add_parser(
+    p_copilot = sub.add_parser(
         "copilot-post-tool-use",
         help=(
             "Copilot CLI postToolUse hook helper — reads stdin JSON and emits "
             "an additionalContext suggestion when the written file looks like a "
             "data artifact. Always exits 0 (fail-open per Copilot CLI semantics)."
+        ),
+    )
+    p_copilot.add_argument(
+        "--auto-render",
+        action="store_true",
+        help=(
+            "Spawn a detached `paperboard render --no-open` for candidate files "
+            "so the triple is produced without waiting for the agent to invoke "
+            "render itself. Honors PAPERBOARD_AUTO_RENDER=0 as a kill switch."
         ),
     )
 
@@ -280,20 +298,37 @@ def _cmd_validate_all(args: argparse.Namespace, _harness: str) -> int:
 
 
 def _cmd_detect_artifact_candidate(args: argparse.Namespace, harness: str) -> int:
-    """Hook heuristic rules per SPEC §16. Exits 0 silently if not a candidate."""
+    """Hook heuristic rules per SPEC §16. Exits 0 silently if not a candidate.
+
+    When ``--auto-render`` is set and the path passes the content/path
+    classification (independent of the suggestion cooldown), spawns a detached
+    ``paperboard render --no-open`` so the triple is produced without the
+    agent having to invoke render in its next turn.
+    """
     tool_output = args.tool_output or os.environ.get("TOOL_OUTPUT", "")
+
+    # Auto-render decision uses the side-effect-free classifier so distinct
+    # candidate files written close together both get rendered. The suggestion
+    # path below still respects the 30s cooldown to avoid context spam.
+    if getattr(args, "auto_render", False) and _is_artifact_candidate(tool_output, harness):
+        _spawn_detached_render(tool_output, harness)
+
     suggestion = classify_artifact_candidate(tool_output, harness)
     if suggestion:
         print(f"\n[atv-paperboard] {suggestion}\n")
     return 0
 
 
-def _cmd_copilot_post_tool_use(_args: argparse.Namespace, harness: str) -> int:
+def _cmd_copilot_post_tool_use(args: argparse.Namespace, harness: str) -> int:
     """Copilot CLI postToolUse hook — reads stdin JSON, emits additionalContext.
 
     Copilot CLI hooks are fail-open: any non-zero exit is logged and execution
     continues, so this handler always exits 0. Output is JSON with an
     ``additionalContext`` field that Copilot injects into the agent's next turn.
+
+    When ``--auto-render`` is set and the written path passes content/path
+    classification, also spawns a detached ``paperboard render --no-open`` so
+    the triple is produced regardless of whether the agent acts on the hint.
 
     Schema source: https://docs.github.com/en/copilot/reference/hooks-reference
     """
@@ -311,49 +346,98 @@ def _cmd_copilot_post_tool_use(_args: argparse.Namespace, harness: str) -> int:
 
     # Honor harness override from hooks.json env block
     effective_harness = os.environ.get("PAPERBOARD_HARNESS", harness)
+
+    # Auto-render decision uses the side-effect-free classifier so distinct
+    # candidate files written close together both get rendered. The suggestion
+    # path below still respects the 30s cooldown to avoid context spam.
+    if getattr(args, "auto_render", False) and _is_artifact_candidate(
+        candidate_path, effective_harness
+    ):
+        _spawn_detached_render(candidate_path, effective_harness)
+
     suggestion = classify_artifact_candidate(candidate_path, effective_harness)
     emit_response(sys.stdout, suggestion)
     return 0
+
+
+_SKIP_PATH_PARTS = frozenset({"docs", ".github"})
+_SKIP_NAME_PREFIXES = ("README", "CHANGELOG")
+
+
+def _is_artifact_candidate(tool_output: str, harness: str) -> bool:
+    """Side-effect-free classification used by both suggestion + auto-render.
+
+    Applies SPEC §16 path + content checks (Rules 1-3) but skips the 30s
+    suggestion cooldown (Rule 4). Used as the gate for ``--auto-render`` so
+    distinct candidate files written close together both render even when the
+    suggestion stream is being rate-limited.
+
+    Path checks are platform-normalized via ``Path.resolve()`` + ``Path.parts``
+    so Windows absolute paths like ``C:\\repo\\docs\\foo.md`` correctly hit the
+    ``docs`` skiplist that prefix-string matching would miss.
+    """
+    if not tool_output:
+        return False
+
+    artifact_dir = _resolve_artifact_dir(harness)
+
+    # Rule 3: self-recursion guard. Resolve both sides so symlinks + casing
+    # mismatches don't leak rendered artifacts back into the auto-render path.
+    try:
+        out_path = Path(tool_output).resolve(strict=False)
+        art_resolved = artifact_dir.resolve(strict=False)
+        if out_path == art_resolved or art_resolved in out_path.parents:
+            return False
+    except (ValueError, OSError):
+        # Best-effort: if resolve fails we fall through to the prefix checks.
+        out_path = Path(tool_output)
+
+    # Rule 2: path-component skiplist + filename-prefix skiplist. Use Path.parts
+    # so the match is independent of separator (``/`` vs ``\``) and case-folded
+    # on platforms where the filesystem is case-insensitive.
+    parts_lower = {p.lower() for p in out_path.parts}
+    if _SKIP_PATH_PARTS & parts_lower:
+        return False
+    name_upper = out_path.name.upper()
+    if any(name_upper.startswith(prefix) for prefix in _SKIP_NAME_PREFIXES):
+        return False
+
+    # Rule 1: numeric-or-status column requirement
+    content = ""
+    try:
+        if out_path.exists() and out_path.suffix in (".md", ".txt", ".html", ".json"):
+            content = out_path.read_text(encoding="utf-8", errors="ignore")
+    except (OSError, ValueError):
+        content = tool_output
+
+    return _has_data_table(content)
 
 
 def classify_artifact_candidate(tool_output: str, harness: str) -> str | None:
     """Apply SPEC §16 hook heuristic rules.
 
     Returns a suggestion message string if the path qualifies as an artifact
-    candidate, or ``None`` otherwise. Shared by the Claude Code positional-arg
-    hook (``detect-artifact-candidate``) and the Copilot CLI stdin-JSON hook
-    (``copilot-post-tool-use``) so the two adapters apply identical filters.
+    candidate AND the 30s suggestion cooldown is not active. Shared by the
+    Claude Code positional-arg hook (``detect-artifact-candidate``) and the
+    Copilot CLI stdin-JSON hook (``copilot-post-tool-use``) so the two
+    adapters apply identical filters.
+
+    Auto-render callers should use :func:`_is_artifact_candidate` directly to
+    bypass the cooldown — see ``_cmd_copilot_post_tool_use`` for the pattern.
     """
     import time  # noqa: PLC0415
 
-    if not tool_output:
+    if not _is_artifact_candidate(tool_output, harness):
         return None
 
-    # Rule 3: self-recursion guard
     artifact_dir = _resolve_artifact_dir(harness)
-    try:
-        out_path = Path(tool_output)
-        if str(out_path).startswith(str(artifact_dir)):
-            return None
-    except (ValueError, TypeError):
-        pass
-
-    # Rule 2: path-prefix skiplist
-    skip_dirs = ("docs/", ".github/", "CHANGELOG", "README")
-    if any(str(tool_output).startswith(s) for s in skip_dirs):
-        return None
-    if str(tool_output).endswith(".md") and any(
-        s in str(tool_output) for s in ("docs/", "CHANGELOG", "README", ".github/")
-    ):
-        return None
 
     # Rule 4: suppression window (30s cooldown)
-    cooldown_path = artifact_dir / ".suggest-cooldown"
+    cooldown_path: Path | None = artifact_dir / ".suggest-cooldown"
     try:
         artifact_dir.mkdir(parents=True, exist_ok=True)
     except OSError:
-        # Persistence dir unwritable — skip cooldown bookkeeping but keep going
-        cooldown_path = None  # type: ignore[assignment]
+        cooldown_path = None
     if cooldown_path is not None and cooldown_path.exists():
         try:
             last = float(cooldown_path.read_text().strip())
@@ -361,18 +445,6 @@ def classify_artifact_candidate(tool_output: str, harness: str) -> str | None:
                 return None
         except (ValueError, OSError):
             pass
-
-    # Rule 1: numeric-or-status column requirement
-    content = ""
-    try:
-        p = Path(tool_output)
-        if p.exists() and p.suffix in (".md", ".txt", ".html", ".json"):
-            content = p.read_text(encoding="utf-8", errors="ignore")
-    except (OSError, ValueError):
-        content = tool_output
-
-    if not _has_data_table(content):
-        return None
 
     # Record cooldown and return suggestion message
     if cooldown_path is not None:
@@ -384,6 +456,63 @@ def classify_artifact_candidate(tool_output: str, harness: str) -> str | None:
         f"This looks like a data artifact. To render it:\n"
         f"  paperboard render --input {tool_output}"
     )
+
+
+def _spawn_detached_render(input_path: str, harness: str) -> None:
+    """Fire ``paperboard render --input <path> --no-open`` as a fully-detached
+    background process. Returns immediately. Silent on all failures so the
+    caller (a fail-open hook handler) can never be blocked by render errors.
+
+    Disabled by ``PAPERBOARD_AUTO_RENDER=0`` (or ``false`` / ``no`` / ``off``).
+    Enabled by default when invoked — call sites gate on ``--auto-render`` so
+    direct CLI usage outside of an adapter hook does not surprise users.
+
+    The child inherits ``PAPERBOARD_HARNESS=<harness>`` so its artifact-dir
+    resolution matches the parent's classification (otherwise the child might
+    re-detect a different harness and write the triple to the wrong place).
+    """
+    import shutil  # noqa: PLC0415
+
+    kill_switch = os.environ.get("PAPERBOARD_AUTO_RENDER", "").strip().lower()
+    if kill_switch in ("0", "false", "no", "off"):
+        return
+
+    # Prefer the installed `paperboard` console-script (works for pip + pipx +
+    # uv installs). Fall back to running this package's CLI module through the
+    # current interpreter so editable / source installs without PATH wiring
+    # still auto-render.
+    exe = shutil.which("paperboard")
+    if exe:
+        cmd: list[str] = [exe, "render", "--input", input_path, "--no-open"]
+    else:
+        cmd = [sys.executable, "-m", "core.cli", "render", "--input", input_path, "--no-open"]
+
+    child_env = os.environ.copy()
+    child_env["PAPERBOARD_HARNESS"] = harness
+    # Belt-and-braces: don't let the child re-enter the auto-render loop if its
+    # own renders happen to be classified as candidates by a re-fire of the hook
+    # in a host that misbehaves. The detached process should never auto-render.
+    child_env["PAPERBOARD_AUTO_RENDER"] = "0"
+
+    popen_kwargs: dict[str, object] = {
+        "stdin": subprocess.DEVNULL,
+        "stdout": subprocess.DEVNULL,
+        "stderr": subprocess.DEVNULL,
+        "env": child_env,
+    }
+    if sys.platform == "win32":
+        # DETACHED_PROCESS: no console window. CREATE_NEW_PROCESS_GROUP: detach
+        # signal handling so a ctrl-c on the parent doesn't tear down the child.
+        popen_kwargs["creationflags"] = (
+            subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS  # type: ignore[attr-defined]
+        )
+    else:
+        popen_kwargs["start_new_session"] = True
+
+    try:
+        subprocess.Popen(cmd, **popen_kwargs)  # noqa: S603 — cmd built from controlled args
+    except OSError:
+        return
 
 
 def _cmd_doctor(_args: argparse.Namespace, harness: str) -> int:

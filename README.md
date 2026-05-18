@@ -57,6 +57,8 @@ It's the same toolkit, the same contract, the same `core/` Python package — wi
 | **Persist** | Writes `{name}.html` + `{name}.DESIGN.md` + `{name}.meta.yaml` to the harness-resolved persistence path | After 3 emissions → 3 triples at the right path for that harness |
 | **Compound** | Auto-regenerates a `gallery.html` that reflects every prior artifact, governed by its own DESIGN.md | Add a new artifact → gallery reflects it within 1s, gallery's own lint passes |
 
+> **Auto-render** (native plugin paths): when the agent writes a candidate file (`*.md` / `*.json` outside `docs/`, `.github/`, and the artifact dir), the `postToolUse` hook spawns `paperboard render --input <file> --no-open` as a detached subprocess so all four pillars fire regardless of whether the agent acts on the suggestion. Set `PAPERBOARD_AUTO_RENDER=0` to disable.
+
 ---
 
 ## Install — pick your harness
