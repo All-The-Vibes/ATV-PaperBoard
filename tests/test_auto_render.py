@@ -250,8 +250,11 @@ class TestSpawnHelperShape:
         if sys.platform == "win32":
             assert "creationflags" in kwargs
             # DETACHED_PROCESS = 0x00000008; NEW_PROCESS_GROUP = 0x00000200
+            # CREATE_BREAKAWAY_FROM_JOB = 0x01000000 — required for hosts that
+            # wrap the hook in a Job Object (PowerShell, IDE supervisors).
             assert kwargs["creationflags"] & 0x00000008  # DETACHED_PROCESS bit
             assert kwargs["creationflags"] & 0x00000200  # CREATE_NEW_PROCESS_GROUP
+            assert kwargs["creationflags"] & 0x01000000  # CREATE_BREAKAWAY_FROM_JOB
         else:
             assert kwargs.get("start_new_session") is True
 
@@ -306,6 +309,40 @@ class TestSpawnHelperShape:
         monkeypatch.setattr("core.cli.subprocess.Popen", _boom)
         # Must not raise.
         _spawn_detached_render(str(tmp_path / "x.md"), "copilot-cli")
+
+    @pytest.mark.skipif(sys.platform != "win32", reason="Windows-only fallback path")
+    def test_breakaway_failure_retries_without_breakaway(self, monkeypatch, tmp_path):
+        """If the parent Job forbids breakaway (Popen raises with the breakaway
+        flag), the helper must retry once without that flag. Models the case
+        observed in the sandbox replay where the parent Job was wrapping the
+        hook process and silently terminating detached children.
+        """
+        from core.cli import _spawn_detached_render
+
+        calls: list[int] = []
+        BREAKAWAY = 0x01000000
+
+        def _conditional_boom(_cmd, **kwargs):
+            flags = kwargs.get("creationflags", 0)
+            calls.append(flags)
+            if flags & BREAKAWAY:
+                raise OSError(5, "Access denied (job forbids breakaway)")
+            # Second call without breakaway succeeds — return a stub.
+            return MagicMock()
+
+        monkeypatch.setattr("core.cli.subprocess.Popen", _conditional_boom)
+        target = tmp_path / "x.md"
+        target.write_text("dummy", encoding="utf-8")
+
+        _spawn_detached_render(str(target), "copilot-cli")
+
+        # First attempt: with breakaway. Second attempt: without.
+        assert len(calls) == 2
+        assert calls[0] & BREAKAWAY
+        assert not (calls[1] & BREAKAWAY)
+        # Both retries must still set the always-on detach flags.
+        assert calls[1] & 0x00000008  # DETACHED_PROCESS
+        assert calls[1] & 0x00000200  # CREATE_NEW_PROCESS_GROUP
 
 
 class TestClaudeCodeAutoRender:

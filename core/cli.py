@@ -503,15 +503,36 @@ def _spawn_detached_render(input_path: str, harness: str) -> None:
     if sys.platform == "win32":
         # DETACHED_PROCESS: no console window. CREATE_NEW_PROCESS_GROUP: detach
         # signal handling so a ctrl-c on the parent doesn't tear down the child.
-        popen_kwargs["creationflags"] = (
+        # CREATE_BREAKAWAY_FROM_JOB: explicitly break out of the parent's Job
+        # Object. Without this, hosts that wrap the hook in a Job (PowerShell,
+        # some terminal emulators, IDE process supervisors) terminate the
+        # detached child when the hook exits — observed as ~50% drop rate in
+        # the sandbox replay. If the Job forbids breakaway (returns OSError on
+        # Popen), fall back without the flag — the parent is then likely a
+        # console session where DETACHED_PROCESS alone is sufficient.
+        base_flags = (
             subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS  # type: ignore[attr-defined]
         )
+        breakaway = getattr(subprocess, "CREATE_BREAKAWAY_FROM_JOB", 0x01000000)
+        popen_kwargs["creationflags"] = base_flags | breakaway
     else:
         popen_kwargs["start_new_session"] = True
 
     try:
         subprocess.Popen(cmd, **popen_kwargs)  # noqa: S603 — cmd built from controlled args
     except OSError:
+        # Most likely cause on Windows: parent Job Object forbids breakaway
+        # (JOB_OBJECT_LIMIT_BREAKAWAY_OK=0). Retry without the breakaway flag
+        # so we keep the prior behavior in environments where breakaway is
+        # disallowed — still better than no auto-render at all.
+        if sys.platform == "win32" and "creationflags" in popen_kwargs:
+            popen_kwargs["creationflags"] = (
+                subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS  # type: ignore[attr-defined]
+            )
+            try:
+                subprocess.Popen(cmd, **popen_kwargs)  # noqa: S603
+            except OSError:
+                return
         return
 
 
