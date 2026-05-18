@@ -43,7 +43,11 @@ atv-paperboard/
 │   ├── gallery.py       # compounding artifact
 │   ├── persist.py       # harness-aware persistence paths
 │   ├── detect.py        # auto-detect harness via env + fs heuristics
-│   └── cli.py           # `paperboard` standalone CLI (universal entry point)
+│   ├── cli.py           # `paperboard` standalone CLI (universal entry point)
+│   ├── hooks/           # shared hook helpers used by adapter glue
+│   ├── designs/         # bundled DESIGN.md contracts (paperboard, meridian, atv, emil)
+│   ├── styles/          # user-facing style registry entries
+│   └── templates/       # bundled Jinja templates: atv-tier, pico-tier, daisy-tier, gallery
 │
 ├── skills/              # SHARED SKILL.md payloads (portable across harnesses)
 ├── adapters/            # per-harness wrappers (~50 LOC each — manifest, hook, install glue)
@@ -52,10 +56,8 @@ atv-paperboard/
 │   └── copilot-cli/
 ├── recipes/             # CI/workflow recipes for harnesses without a local plugin model
 │   └── github-actions/  # Copilot Coding Agent
-├── designs/             # default + starters (atv, paperboard) — glass tier retired 2026-05-16 (impeccable doctrine)
-├── templates/           # Jinja2 templates: pico-tier, daisy-tier, gallery
 ├── examples/            # 3 real artifact triples + gallery (golden-output reference)
-└── tests/               # pytest; 130 passing, 2 live-harness gates skipped in CI
+└── tests/               # pytest; 242 passing, 1 platform-specific skip in WSL/Linux
 ```
 
 The same SKILL.md files end up inside Claude Code's `/plugin install`, Codex's `~/.agents/skills/`, and Copilot CLI's `--plugin-dir` via per-adapter build steps. Every adapter and recipe invokes the same `core/cli.py` entry point via subprocess.
@@ -87,7 +89,7 @@ Verify the install:
 
 ```bash
 paperboard doctor          # diagnoses node/python/bridge resolution
-pytest tests/ -q           # expect: 130 passed, 2 skipped
+pytest tests/ -q           # expect: 242 passed, 1 skipped on WSL/Linux
 ```
 
 Optional but recommended for cross-platform parity:
@@ -103,7 +105,7 @@ Optional but recommended for cross-platform parity:
 pytest tests/ -q
 ```
 
-Expected baseline: **130 passed**, no skips. The previous V3/V4 live-harness gates were placeholder stubs (no assertions) and have been removed; the original Phase-0 V3 (Claude Code hook propagates `CLAUDE_PLUGIN_DATA`) and V4 (Codex `PostToolUse` fires on Write) were validated manually against real harness sessions and are documented in the project changelog.
+Expected baseline on WSL/Linux: **242 passed, 1 skipped**. The skip is the Windows-only auto-render fallback path. The previous V3/V4 live-harness gates were placeholder stubs (no assertions) and have been removed; the original Phase-0 V3 (Claude Code hook propagates `CLAUDE_PLUGIN_DATA`) and V4 (Codex `PostToolUse` fires on Write) were validated manually against real harness sessions and are documented in the project changelog.
 
 ### Selecting by marker
 
@@ -142,13 +144,13 @@ Before tagging a release, the three live adapters should be exercised against re
 Ruff is the only lint/format tool. Config lives in `pyproject.toml`:
 
 ```bash
-ruff check .               # lint
+ruff check core tests adapters
 ruff format .              # format
 ```
 
 Rules enabled: `E`, `F`, `W`, `I`, `B`, `UP`. `E501` (line length) is intentionally ignored — the formatter handles it. Line length: **100**.
 
-CI runs both `ruff check` and `pytest`. PRs that fail either will be flagged.
+CI runs both `ruff check core tests adapters` and `pytest tests/ -q`. PRs that fail either will be flagged.
 
 ---
 
@@ -162,7 +164,7 @@ CI runs both `ruff check` and `pytest`. PRs that fail either will be flagged.
 Before opening a PR:
 
 1. Rebase on top of `main` (`git fetch && git rebase origin/main`).
-2. Run `ruff check .` and `pytest tests/ -q` locally; both green.
+2. Run `ruff check core tests adapters` and `pytest tests/ -q` locally; both green.
 3. Update `CHANGELOG.md` under `[Unreleased]` with a one-liner under the right section (`Added` / `Changed` / `Fixed` / `Removed` / `Deprecated` / `Security` / `Internal`).
 4. If your PR touches a load-bearing contract (artifact triple, auto-detect precedence, persistence path, hook semantics), call that out in the PR description with a paragraph explaining the behavioural delta.
 
@@ -179,8 +181,8 @@ PR description checklist (copy/paste into the body):
 <key implementation choices; anything reviewers should look at first>
 
 ## Verification
-- [ ] `ruff check .` passes
-- [ ] `pytest tests/ -q` passes (130 passed, 2 skipped)
+- [ ] `ruff check core tests adapters` passes
+- [ ] `pytest tests/ -q` passes (242 passed, 1 skipped on WSL/Linux)
 - [ ] CHANGELOG updated under [Unreleased]
 - [ ] If touching a load-bearing contract: test added, behavioural delta documented
 ```
@@ -232,14 +234,15 @@ This is the most common source of confusion. A quick cheat-sheet:
 
 | Add this | Put it here | Why |
 |---|---|---|
-| New rendering logic (template, tier, token-rename rule) | `core/render.py` + `templates/*.html.j2` | Harness-agnostic; never duplicate per-adapter |
+| New rendering logic (template, tier, token-rename rule) | `core/render.py` + `core/templates/*.html.j2` | Harness-agnostic; never duplicate per-adapter |
 | New lint rule | `core/validate.py` | Must produce a `fail-class` consumable by `regenerate.py` |
 | New harness-aware path | `core/persist.py` AND `core/detect.py` | Both files must agree |
 | New `paperboard` subcommand | `core/cli.py` | Resolve harness first, then route |
 | New harness wrapper (manifest / hook / agent) | `adapters/<harness>/` | ~50 LOC of glue; no logic duplicated from `core/` |
 | New CI / workflow template | `recipes/<surface>/` | For harnesses without a local plugin model |
 | Cross-harness skill payload | `skills/<skill>/SKILL.md` | Authored once, copied into adapters at build time |
-| New design starter | `designs/starters/<brand>-inspired.DESIGN.md` | **Must** include the `attribution:` frontmatter — see the recipe below |
+| New style preset | `core/styles/<name>/style.yaml` + `core/designs/<name>.DESIGN.md` | Gives users a named `--style <name>` option while keeping DESIGN.md as the contract |
+| New design starter | `core/designs/starters/<brand>-inspired.DESIGN.md` | **Must** include the `attribution:` frontmatter — see the recipe below |
 | New example artifact | `examples/inputs/<name>.json` + run `paperboard render --input` to populate `examples/output/` | Golden-output reference for tests + README links |
 | Test for `core/` | `tests/test_core_<module>.py` | Mark `phase0` if it needs Node + `@google/design.md` |
 | Test for an adapter | `tests/test_adapter_<harness>.py` | Mark `harness_<name>` if it needs a real session |
@@ -267,7 +270,7 @@ Estimated effort: ~90 min if the harness's plugin model is documented and reacha
 
 1. Pick a brand whose public design impressions you can credibly reverse-engineer. **No verbatim copies; no trademark assertions.**
 2. Use the hyphenated `-inspired` naming: `stripi-inspired.DESIGN.md`, `lin-ear-inspired.DESIGN.md`. The hyphenation is **not** a trademark-evasion tactic — it's an explicit signal that this is an interpretation. Pair it with the `not_affiliated_with` field below.
-3. Place it in `designs/starters/<name>-inspired.DESIGN.md` with the required `attribution:` frontmatter:
+3. Place it in `core/designs/starters/<name>-inspired.DESIGN.md` with the required `attribution:` frontmatter:
 
 ```yaml
 ---
@@ -342,6 +345,6 @@ In particular: if you find a path traversal, command injection, or template inje
 - This project is licensed under [Apache-2.0](LICENSE).
 - **No CLA.** Inbound = outbound: by submitting a PR, you agree your contribution is licensed under Apache-2.0.
 - `@google/design.md@0.1.1` (pinned dev dep) is Apache-2.0.
-- Starter designs in `designs/starters/` carry per-file `attribution:` frontmatter; the redistribution license is Apache-2.0 across the board.
+- Starter designs in `core/designs/starters/` carry per-file `attribution:` frontmatter; the redistribution license is Apache-2.0 across the board.
 
 Welcome aboard, and thanks for the help.

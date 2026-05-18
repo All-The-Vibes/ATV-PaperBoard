@@ -10,6 +10,15 @@ The current packaged version is in [`pyproject.toml`](pyproject.toml). The roadm
 
 ## [Unreleased]
 
+### Added
+- **Emil design-engineering style.** Added `--style emil` (aliases: `kowalski`, `emil-design-eng`, `design-eng`) for UI polish reviews, component behavior notes, animation decisions, and interaction specs. The repo includes an original PaperBoard DESIGN.md plus a lightweight skill shim that points agents to the style without vendoring the upstream skill body.
+
+### Fixed
+- README quick-start JSON using `columns` plus list-style `rows` now renders a real HTML table instead of falling back to a JSON dump.
+- The `atv` renderer now keeps PaperBoard semantic design tokens unmapped, so selected styles such as `emil` actually drive the template colors and typography.
+- Markdown proposal metadata (`Author`, `Status`, `Decision requested`) stays in topbar context instead of becoming the rendered lede paragraph.
+- Mobile markdown tables now stack cells and constrain long code snippets so UI-review artifacts do not clip horizontally.
+
 ## [0.1.4] — 2026-05-16
 
 ### Added
@@ -45,7 +54,11 @@ The current packaged version is in [`pyproject.toml`](pyproject.toml). The roadm
   - Card grid with `--surface` background, amber tier badges, accent-line "Open artifact →" links.
 
 ### Added
-- **`paperboard schema` subcommand** — agent-discoverable documentation of the atv-tier section graph. Without args, lists all 15 kinds (`hero`, `sec`, `stack-list`, `dep-list`, `q-list`, `steps`, `code-shell`, `color-strip`, `fit-row`, `anti`, `checklist`, `callout`, `subhead`, `props-table`, `status-table`) with one-line descriptions. `--kind <name>` shows fields + an example JSON payload for one kind. `--format json` emits a machine-readable dump. `--list-kinds` prints kind names one per line for scripting. Closes the discoverability gap that meant agents installed via the skill defaulted to prose/table output and never exercised the card-tier rendering path.
+- **Agent-first `/paperboard` skill.** Users can now stay inside their preferred agent and run `/paperboard path/to/file.md`, `/paperboard path/to/proposal.md --style meridian`, `/paperboard styles`, or `/paperboard gallery`. The skill maps those commands to the local CLI under the hood, so the CLI remains the engine while the human-facing workflow is agent-native.
+- **Named style presets.** `paperboard render` now supports `--style paperboard|meridian|atv`, plus `paperboard styles list` and `paperboard styles show <style>`. `paperboard` is the default style; `meridian` is opt-in for proposals and decision memos; `atv` is opt-in for dense technical reports.
+- **Meridian proposal style.** Added `core/designs/meridian.DESIGN.md`, a dark editorial design system for authored proposals, plans, reviews, and decision docs.
+- **Proposal section primitives.** Added `decision-card`, `option-cards`, and `file-tree` section kinds for decision-first artifacts. Markdown tables and typed tables now carry `data-label` values for mobile definition-row rendering.
+- **`paperboard schema` subcommand** — agent-discoverable documentation of the atv-tier section graph. Without args, lists all 18 kinds (`hero`, `sec`, `stack-list`, `dep-list`, `q-list`, `steps`, `decision-card`, `option-cards`, `file-tree`, `code-shell`, `color-strip`, `fit-row`, `anti`, `checklist`, `callout`, `subhead`, `props-table`, `status-table`) with one-line descriptions. `--kind <name>` shows fields + an example JSON payload for one kind. `--format json` emits a machine-readable dump. `--list-kinds` prints kind names one per line for scripting. Closes the discoverability gap that meant agents installed via the skill defaulted to prose/table output and never exercised the card-tier rendering path.
 - **`core/section_schema.py`** — single source of truth for the section graph schema (description, fields, example per kind). New parametrised test (`test_every_example_is_renderable`) renders each documented example through the real emitter on every CI run, so a doc example that drifts from the emitter is caught immediately. A second test pins that `SECTION_SCHEMA.keys() == _SECTION_EMITTERS.keys()` so adding a new kind without documenting it (or vice versa) fails CI.
 - **`skills/render-artifact/SKILL.md` input-shape guidance.** Adds an "Input shape — pick the richest one that fits" section telling agents the section-graph path is the right answer for almost all structured content, with a runnable example and a pointer to `paperboard schema` for full per-kind detail.
 - Accessibility scaffolding in `atv-tier.html.j2` and `gallery.html.j2`:
@@ -79,6 +92,8 @@ The current packaged version is in [`pyproject.toml`](pyproject.toml). The roadm
 - **Doctor reads the bridge version from the resolved binary** (`bridge.version()`) instead of a hardcoded `node_modules/@google/design.md/package.json` path, so a global npm install correctly reports its version instead of showing `not installed`.
 
 ### Changed
+- **Default style is PaperBoard.** Omitting `--style` resolves to `paperboard.DESIGN.md`; Meridian and ATV are selectable style presets. Raw `--design <name|path|url>` remains the advanced escape hatch and overrides style selection.
+- **README now leads with agent-first usage.** The standalone CLI section is framed as the scripting/CI/debugging path, while the main workflow is installing PaperBoard in an agent and invoking `/paperboard`.
 - **Editorial accent flipped from cool rose to warm amber.** `*italics*` in body, headings, and blockquotes now render in amber italic (`#F1B13B`) — that's the editorial signature pulled from the `harness-alignment-proposal` reference design. Inline `` `code` `` chips are amber-tinted with amber border. Section eyebrows, table headers, list markers, and blockquote left rails all amber. JSON section-graph renders (Linear Spec dialect) continue to use indigo `--accent` directly and are visually unchanged.
 - **Default tier is now `atv`** (the dark designed-document template that properly showcases the neubrutalism palette). Previously the `paperboard render` CLI silently fell back to `pico` even though every SKILL.md, the Copilot Coding Agent instructions template, and the GH Actions recipe all promised `atv` as the default. Now the docs match reality: omitting `--tier` produces the rich dark artifact every harness's SKILL.md describes. Pass `--tier pico` or `--tier daisy` explicitly for the light, framework-styled tiers.
 - Regenerated `examples/output/` (`build-status`, `bug-hunt`, `harness-comparison`, `gallery`) against the new default so the README's "What you get" links show neubrutalism in its canonical atv presentation. `harness-comparison.json` rewritten to drop the OpenCode column and replace it with a Copilot CLI / Copilot Coding Agent split.
@@ -190,8 +205,9 @@ Initial private/limited release. Three native adapters + one CI recipe, shared P
 
 ---
 
-[Unreleased]: https://github.com/All-The-Vibes/ATV-PaperBoard/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/All-The-Vibes/ATV-PaperBoard/compare/v0.1.4...HEAD
+[0.1.4]: https://github.com/All-The-Vibes/ATV-PaperBoard/compare/v0.1.3...v0.1.4
+[0.1.3]: https://github.com/All-The-Vibes/ATV-PaperBoard/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/All-The-Vibes/ATV-PaperBoard/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/All-The-Vibes/ATV-PaperBoard/compare/v0.1.0-preview...v0.1.1
 [0.1.0-preview]: https://github.com/All-The-Vibes/ATV-PaperBoard/releases/tag/v0.1.0-preview
-
