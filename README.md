@@ -26,7 +26,7 @@ In May 2026, two posts crystallized what every AI coding agent gets wrong about 
 >
 > — Thariq ([@trq212](https://x.com/trq212/status/2052809885763747935)), May 8 2026
 
-Paperboard is the toolkit that makes step 3 trivial **today**. Every coding agent right now renders status updates the same way: a wall of monospace markdown in a chat window. That output is **ephemeral, ugly, and impossible to share with stakeholders.** Paperboard intercepts the moment an agent emits structured data — a status table, a triage list, a comparison matrix — and turns it into a **lint-clean, single-file HTML artifact** that lives on disk, links into a gallery, and renders identically across Claude Code, Codex CLI, and GitHub Copilot CLI.
+Paperboard is the toolkit that makes the third step of this progression trivial **today**. Every coding agent right now renders status updates the same way: a wall of monospace markdown in a chat window. That output is **ephemeral, ugly, and impossible to share with stakeholders.** Paperboard intercepts the moment an agent emits structured data — a status table, a triage list, a comparison matrix — and turns it into a **lint-clean, single-file HTML artifact** that lives on disk, links into a gallery, and renders identically across Claude Code, Codex CLI, and GitHub Copilot CLI.
 
 ### Core philosophy
 
@@ -39,12 +39,12 @@ It's the same toolkit, the same contract, the same `core/` Python package — wi
 
 ## Where it runs (today)
 
-| Harness | Type | Status |
-|---|---|---|
-| **Claude Code** | Native plugin (`adapters/claude-code/`) | ✅ Shipping |
-| **Codex CLI** | Native plugin (`adapters/codex/`) | ✅ Shipping |
-| **GitHub Copilot CLI** | Native plugin (`adapters/copilot-cli/`) | ✅ Shipping — validated end-to-end against `copilot.exe v1.0.49` in an isolated sandbox |
-| **GitHub Copilot Coding Agent** | GitHub Actions recipe (`recipes/github-actions/`) | ✅ Shipping |
+| Harness | Type |
+|---|---|
+| **Claude Code** | Native plugin (`adapters/claude-code/`) | 
+| **Codex CLI** | Native plugin (`adapters/codex/`) | 
+| **GitHub Copilot CLI** | Native plugin (`adapters/copilot-cli/`) | 
+| **GitHub Copilot Coding Agent** | GitHub Actions recipe (`recipes/github-actions/`) |
 
 > The Copilot CLI integration was validated against the real binary inside a fully isolated sandbox (`USERPROFILE`/`HOME`/`COPILOT_HOME` pinned). Hook fires, payload parses, suggestion injects, file lands, `exit=0`.
 
