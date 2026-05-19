@@ -133,6 +133,38 @@ def main(argv: list[str] | None = None) -> int:
     # doctor
     sub.add_parser("doctor", help="Diagnose atv-paperboard install")
 
+    # uninstall
+    p_uninst = sub.add_parser(
+        "uninstall",
+        help=(
+            "Remove atv-paperboard persisted state (artifact dirs, gallery, "
+            "sentinel files, upgrade cache). Default is dry-run; pass --yes "
+            "to actually delete. Does NOT touch the pip package or @google/design.md."
+        ),
+    )
+    p_uninst.add_argument(
+        "-y", "--yes",
+        action="store_true",
+        help="Actually perform the deletions. Without this flag the command is a dry run.",
+    )
+    p_uninst.add_argument(
+        "--all-harnesses",
+        action="store_true",
+        help=(
+            "Clean every known harness's artifact dir (claude-code, codex, "
+            "copilot-cli) plus standalone, instead of only the resolved current harness."
+        ),
+    )
+    p_uninst.add_argument(
+        "--keep-artifacts",
+        action="store_true",
+        help=(
+            "Preserve rendered triples (*.html / *.DESIGN.md / *.meta.yaml). "
+            "Only remove sentinel files (.suggest-cooldown), gallery files, "
+            "and the upgrade cache."
+        ),
+    )
+
     # schema — discover the atv-tier sections graph (hero, sec, stack-list, ...)
     p_schema = sub.add_parser(
         "schema",
@@ -181,6 +213,8 @@ def main(argv: list[str] | None = None) -> int:
         return _cmd_copilot_post_tool_use(args, harness)
     elif args.command == "doctor":
         return _cmd_doctor(args, harness)
+    elif args.command == "uninstall":
+        return _cmd_uninstall(args, harness)
     elif args.command == "schema":
         return _cmd_schema(args, harness)
     return 0
@@ -542,6 +576,253 @@ def _spawn_detached_render(input_path: str, harness: str) -> None:
             except OSError:
                 return
         return
+
+# ── uninstall ────────────────────────────────────────────────────────────────
+
+# Harnesses whose artifact dirs we know how to compute. ``copilot`` (without
+# the ``-cli`` suffix) and ``copilot-coding-agent`` resolve to a cwd-relative
+# path which is too ambiguous for a global uninstall sweep, so they're omitted
+# from ``--all-harnesses`` enumeration — the user can pass --yes from the
+# project root if they want that location cleaned.
+_UNINSTALL_HARNESSES = ("claude-code", "codex", "copilot-cli", "standalone")
+
+# Files we own inside an artifact dir. Anything matching these patterns is
+# considered safe to delete; anything else triggers a warning and is skipped
+# even with --yes (defense against PAPERBOARD_ARTIFACT_DIR pointing at a real
+# user directory by accident).
+_OWNED_ARTIFACT_PATTERNS = (
+    "*.html",
+    "*.DESIGN.md",
+    "*.meta.yaml",
+)
+_OWNED_SENTINEL_NAMES = (".suggest-cooldown",)
+_OWNED_GALLERY_NAMES = ("gallery.html", "gallery.DESIGN.md", "gallery.meta.yaml")
+
+
+def _safe_resolve_artifact_dir(harness: str) -> Path | None:
+    """Resolve a harness's artifact dir, returning None on failure rather than
+    propagating. Used by the uninstall sweep where ``CLAUDE_PLUGIN_DATA``
+    not being set is a no-op, not an error."""
+    try:
+        return _resolve_artifact_dir(harness)
+    except RuntimeError:
+        return None
+
+
+def _looks_like_paperboard_dir(path: Path) -> bool:
+    """Return True if *path* matches a known paperboard artifact dir shape.
+
+    Defense in depth: if a user sets ``PAPERBOARD_ARTIFACT_DIR=/home/me`` by
+    accident, we must NOT delete their home directory. We accept a path only
+    if (a) its **basename** is one of our known directory names, OR (b) it
+    contains a sentinel file we wrote (``.suggest-cooldown``) or a gallery
+    file (``gallery.html``) so it's clearly an artifact dir from a prior run.
+
+    We deliberately do NOT match on parent segments — many users will have
+    ``atv-paperboard`` somewhere in their path (e.g. the repo checkout) and
+    treating that as a "trust signal" would be unsafe.
+    """
+    known_basenames = {
+        "artifacts",
+        "paperboard-artifacts",
+        "atv-paperboard-artifacts",
+    }
+    if path.name.lower() in known_basenames:
+        return True
+    if not path.exists() or not path.is_dir():
+        return False
+    if (path / ".suggest-cooldown").exists():
+        return True
+    if (path / "gallery.html").exists():
+        return True
+    return False
+
+
+def _enumerate_owned_files(art_dir: Path, *, keep_artifacts: bool) -> tuple[list[Path], list[Path]]:
+    """Return (files_to_remove, suspicious_files) for *art_dir*.
+
+    Suspicious files (anything not matching our owned patterns) are reported
+    but never deleted, even with --yes.
+    """
+    if not art_dir.exists() or not art_dir.is_dir():
+        return ([], [])
+
+    to_remove: list[Path] = []
+    suspicious: list[Path] = []
+
+    for entry in sorted(art_dir.rglob("*")):
+        if entry.is_dir():
+            continue
+        name = entry.name
+        # Sentinels + gallery are always swept (even with --keep-artifacts).
+        if name in _OWNED_SENTINEL_NAMES or name in _OWNED_GALLERY_NAMES:
+            to_remove.append(entry)
+            continue
+        # Triples — keep when asked.
+        if any(entry.match(pat) for pat in _OWNED_ARTIFACT_PATTERNS):
+            if not keep_artifacts:
+                to_remove.append(entry)
+            continue
+        suspicious.append(entry)
+
+    return (to_remove, suspicious)
+
+
+def _cmd_uninstall(args: argparse.Namespace, harness: str) -> int:
+    """Remove atv-paperboard persisted state.
+
+    Default is dry-run (lists what would be removed and exits 0). ``--yes``
+    actually deletes. ``--all-harnesses`` enumerates every known harness's
+    artifact dir instead of just the current one. ``--keep-artifacts``
+    preserves rendered triples and only removes sentinels / gallery / cache.
+
+    Never touches:
+      * the pip package (can't uninstall while running)
+      * the @google/design.md global npm package (shared tool)
+      * the adapter plugin install location (managed by /plugin uninstall)
+      * any file inside an artifact dir that doesn't match a known pattern
+    """
+    dry_run = not args.yes
+    keep_artifacts = bool(args.keep_artifacts)
+    all_harnesses = bool(args.all_harnesses)
+
+    print("=== atv-paperboard uninstall ===")
+    print(f"  mode:            {'DRY RUN (no changes)' if dry_run else 'EXECUTE (--yes)'}")
+    print(f"  target:          {'all known harnesses' if all_harnesses else f'current harness ({harness})'}")
+    print(f"  keep artifacts:  {keep_artifacts}")
+    print()
+
+    # 1. Enumerate artifact dirs to clean.
+    targets: list[tuple[str, Path]] = []
+    seen: set[Path] = set()
+    if all_harnesses:
+        for h in _UNINSTALL_HARNESSES:
+            ad = _safe_resolve_artifact_dir(h)
+            if ad is None:
+                continue
+            try:
+                ad_resolved = ad.resolve(strict=False)
+            except OSError:
+                ad_resolved = ad
+            if ad_resolved in seen:
+                continue
+            seen.add(ad_resolved)
+            targets.append((h, ad))
+    else:
+        ad = _safe_resolve_artifact_dir(harness)
+        if ad is not None:
+            targets.append((harness, ad))
+
+    # 2. Plan removals per target.
+    total_files = 0
+    total_dirs = 0
+    skipped_dirs: list[tuple[str, Path, str]] = []
+    suspicious_files: list[Path] = []
+
+    print("Artifact directories:")
+    if not targets:
+        print("  (none resolved)")
+    for h, ad in targets:
+        label = f"  [{h}] {ad}"
+        if not ad.exists():
+            print(f"{label}  — not present, skip")
+            continue
+        if not _looks_like_paperboard_dir(ad):
+            skipped_dirs.append((h, ad, "does not look like a paperboard artifact dir"))
+            print(f"{label}  — SKIPPED (safety: not recognizable as ours)")
+            continue
+        to_remove, suspicious = _enumerate_owned_files(ad, keep_artifacts=keep_artifacts)
+        suspicious_files.extend(suspicious)
+        print(f"{label}")
+        if not to_remove and not suspicious:
+            print("    (empty / nothing to remove)")
+        for f in to_remove:
+            print(f"    - rm {f.relative_to(ad)}")
+        for f in suspicious:
+            print(f"    - keep (unrecognized) {f.relative_to(ad)}")
+        total_files += len(to_remove)
+
+        if not dry_run:
+            for f in to_remove:
+                try:
+                    f.unlink()
+                except OSError as exc:
+                    print(f"    ! failed to remove {f}: {exc}")
+            # Try to remove now-empty subdirs and the artifact dir itself.
+            for sub in sorted((p for p in ad.rglob("*") if p.is_dir()), reverse=True):
+                try:
+                    sub.rmdir()
+                    total_dirs += 1
+                except OSError:
+                    pass
+            try:
+                if not any(ad.iterdir()):
+                    ad.rmdir()
+                    total_dirs += 1
+            except OSError:
+                pass
+
+    # 3. Upgrade cache (always treated like a sentinel).
+    print()
+    print("Upgrade cache:")
+    upgrade_cache_dir = Path.home() / ".atv-paperboard"
+    if upgrade_cache_dir.exists():
+        cache_file = upgrade_cache_dir / "upgrade-cache.json"
+        if cache_file.exists():
+            print(f"  - rm {cache_file}")
+            if not dry_run:
+                try:
+                    cache_file.unlink()
+                except OSError as exc:
+                    print(f"  ! failed: {exc}")
+        # Remove the dir if empty.
+        if not dry_run:
+            try:
+                if upgrade_cache_dir.exists() and not any(upgrade_cache_dir.iterdir()):
+                    upgrade_cache_dir.rmdir()
+            except OSError:
+                pass
+    else:
+        print("  (not present)")
+
+    # 4. Residual env vars — print only.
+    paperboard_vars = sorted(k for k in os.environ if k.startswith("PAPERBOARD_"))
+    if paperboard_vars:
+        print()
+        print("Residual environment variables (set in your shell — unexport manually):")
+        for k in paperboard_vars:
+            print(f"  - {k}={os.environ[k]}")
+
+    # 5. Things we do NOT auto-remove. Print the commands the user needs.
+    print()
+    print("Manual cleanup steps NOT performed by this command:")
+    print("  pip / pipx package (uninstall yourself):")
+    print("    pip uninstall atv-paperboard")
+    print("    # or: pipx uninstall atv-paperboard")
+    print()
+    print("  @google/design.md (shared global tool; may be in use elsewhere):")
+    print("    npm uninstall -g @google/design.md")
+    print()
+    print("  Plugin manifests (per harness, managed by the host CLI):")
+    if all_harnesses or harness == "claude-code":
+        print("    Claude Code:   /plugin uninstall atv-paperboard")
+    if all_harnesses or harness == "copilot-cli":
+        print("    Copilot CLI:   /plugin uninstall atv-paperboard")
+        print("    (or if installed under ~/.copilot/installed-plugins/, remove that directory)")
+    if all_harnesses or harness == "codex":
+        print("    Codex CLI:     remove the plugin entry from your Codex config")
+
+    # 6. Summary.
+    print()
+    if dry_run:
+        print(f"DRY RUN. Would remove {total_files} file(s). Re-run with --yes to delete.")
+    else:
+        print(f"Removed {total_files} file(s) and {total_dirs} director(y/ies).")
+        if suspicious_files:
+            print(f"Left {len(suspicious_files)} unrecognized file(s) untouched (see list above).")
+        if skipped_dirs:
+            print(f"Skipped {len(skipped_dirs)} director(y/ies) that did not look like ours.")
+    return 0
 
 
 def _cmd_doctor(_args: argparse.Namespace, harness: str) -> int:

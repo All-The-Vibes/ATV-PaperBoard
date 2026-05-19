@@ -111,6 +111,29 @@ design-contract compliance stays in CI via `paperboard validate-all` (see
 
 ## Uninstall
 
+### Recommended: `paperboard uninstall`
+
+Run a dry-run first to see what will be removed:
+
+```bash
+paperboard uninstall
+```
+
+Then execute:
+
+```bash
+paperboard uninstall --yes
+```
+
+This sweeps the artifact dir under `~/.copilot/plugin-data/atv-paperboard/`
+(triples, gallery, suggestion-cooldown sentinel) plus the upgrade-check cache
+under `~/.atv-paperboard/`. Pass `--keep-artifacts` to preserve rendered
+`.html` triples and only clear sentinels + gallery + cache. Use
+`--all-harnesses` to also clean up artifact dirs from other harnesses
+(claude-code, codex) if you've used them.
+
+### Then unregister the plugin from Copilot CLI
+
 ```
 # Inside copilot (interactive)
 /plugin uninstall atv-paperboard
@@ -122,8 +145,15 @@ Or remove the directory directly:
 rm -rf ~/.copilot/installed-plugins/atv-paperboard
 ```
 
-Artifacts under `~/.copilot/plugin-data/atv-paperboard/` are **not**
-removed. Delete that directory manually to reclaim disk.
+### And uninstall the Python package
+
+```bash
+pip uninstall atv-paperboard
+```
+
+> `paperboard uninstall` deliberately does **not** invoke `pip uninstall` or
+> `/plugin uninstall` on your behalf — `pip` can't uninstall a running
+> process, and the plugin manifest is owned by Copilot CLI itself.
 
 ## References
 
