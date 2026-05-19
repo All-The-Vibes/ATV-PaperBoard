@@ -77,19 +77,36 @@ path changes on plugin updates and old versions are cleaned after ~7 days.
 
 ## Uninstall
 
+### Recommended: `paperboard uninstall`
+
+Run a dry-run first to see what will be removed:
+
+```bash
+paperboard uninstall
+```
+
+Then execute:
+
+```bash
+paperboard uninstall --yes
+```
+
+This cleans the artifact dir (triples, gallery, suggestion-cooldown sentinel) and
+the upgrade-check cache under `~/.atv-paperboard/`. Pass `--keep-artifacts` to
+preserve rendered `.html` triples and only clear sentinels + gallery + cache.
+
+### Then unregister the plugin from Claude Code
+
 ```
 /plugin uninstall atv-paperboard
 ```
 
-Artifacts already written to `${CLAUDE_PLUGIN_DATA}` are **not** deleted. To remove
-them, delete the directory manually:
-
-```bash
-rm -rf "$CLAUDE_PLUGIN_DATA"
-```
-
-Uninstall the Python package separately:
+### And uninstall the Python package
 
 ```bash
 pip uninstall atv-paperboard
 ```
+
+> `paperboard uninstall` deliberately does **not** invoke `pip uninstall` or
+> `/plugin uninstall` on your behalf — `pip` can't uninstall a running
+> process, and the plugin manifest is owned by the host CLI.
