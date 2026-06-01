@@ -20,7 +20,7 @@ jobs:
           node-version: "20"
 
       - name: Install @google/design.md
-        run: npm install -g @google/design.md@0.1.1
+        run: npm install -g @google/design.md@0.2.0
 
       - name: Set up Python
         uses: actions/setup-python@v5
