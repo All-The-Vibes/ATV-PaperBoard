@@ -69,13 +69,13 @@ It's the same toolkit, the same contract, the same `core/` Python package — wi
 |---|---|---|
 | **Python 3.10+** | ships the `paperboard` CLI every harness's hook invokes | system installer |
 | **Node.js 18+** | the [`@google/design.md`](https://github.com/google-labs-code/design.md) lint bridge runs on Node — without it the **Enforce pillar silently degrades** | system installer |
-| **`@google/design.md` 0.1.1** | the actual lint binary | `npm install -g @google/design.md@0.1.1` |
+| **`@google/design.md` 0.1.1** | the actual lint binary | `npm install -g @google/design.md@0.2.0` |
 | **`atv-paperboard`** | the Python CLI + templates + default design | `pip install atv-paperboard` |
 
 ```bash
 # One-shot prereqs (works from anywhere — no repo clone needed)
 pip install atv-paperboard
-npm install -g @google/design.md@0.1.1
+npm install -g @google/design.md@0.2.0
 paperboard doctor   # should show ✓ on every line
 ```
 
@@ -85,7 +85,7 @@ paperboard doctor   # should show ✓ on every line
 
 ```bash
 pip install atv-paperboard
-npm install -g @google/design.md@0.1.1
+npm install -g @google/design.md@0.2.0
 # Then inside copilot (interactive):
 /plugin marketplace add All-The-Vibes/ATV-PaperBoard
 /plugin install atv-paperboard@atv-paperboard
@@ -97,7 +97,7 @@ Full instructions: [`adapters/copilot-cli/INSTALL.md`](adapters/copilot-cli/INST
 
 ```bash
 pip install atv-paperboard
-npm install -g @google/design.md@0.1.1
+npm install -g @google/design.md@0.2.0
 # Then inside Claude Code:
 /plugin marketplace add All-The-Vibes/ATV-PaperBoard
 /plugin install atv-paperboard@atv-paperboard
@@ -109,7 +109,7 @@ Full instructions: [`adapters/claude-code/INSTALL.md`](adapters/claude-code/INST
 
 ```bash
 pip install atv-paperboard
-npm install -g @google/design.md@0.1.1
+npm install -g @google/design.md@0.2.0
 git clone https://github.com/All-The-Vibes/ATV-PaperBoard ~/.agents/skills/atv-paperboard
 # Optional: add the hook to ~/.codex/config.toml (see INSTALL.md)
 ```
@@ -131,7 +131,7 @@ Requires Python 3.10+ and Node.js 18+.
 
 ```bash
 pip install atv-paperboard
-npm install -g @google/design.md@0.1.1
+npm install -g @google/design.md@0.2.0
 
 # Render a sample artifact (default tier is `atv` — dark designed-document)
 echo '{"title":"Hello","columns":["item","status"],"rows":[["paperboard","ok"]]}' | \
@@ -300,7 +300,7 @@ The contract is hostile to a few specific failure modes:
 ### Apache-2.0 throughout
 
 - This toolkit: Apache-2.0.
-- `@google/design.md@0.1.1` (pinned dev dep): Apache-2.0.
+- `@google/design.md@0.2.0` (pinned dev dep): Apache-2.0.
 - Starter designs in `designs/starters/` carry per-file `attribution:` frontmatter with `inspired_by`, `not_affiliated_with`, `source_repo`, `source_commit`, `source_license`, `redistributed_under`. The `test_starter_attribution.py` lint fails the build if any starter lacks the required keys.
 
 ---

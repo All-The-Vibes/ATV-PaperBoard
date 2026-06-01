@@ -15,7 +15,7 @@
   ```
 - **`@google/design.md`** — the lint binary the bridge calls:
   ```bash
-  npm install -g @google/design.md@0.1.1
+  npm install -g @google/design.md@0.2.0
   ```
   After install, run `paperboard doctor` and confirm the `@google/design.md`
   row shows `0.1.1` and the `paperboard.DESIGN.md lint` row shows `✓ clean`.

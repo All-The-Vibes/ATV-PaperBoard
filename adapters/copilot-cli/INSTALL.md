@@ -11,7 +11,7 @@ lives in `recipes/github-actions/` and targets the Copilot Coding Agent.
 - `paperboard` on PATH (`pip install atv-paperboard` or `pipx install atv-paperboard`)
 - Node.js 18+ on PATH plus the `@google/design.md` lint binary:
   ```bash
-  npm install -g @google/design.md@0.1.1
+  npm install -g @google/design.md@0.2.0
   ```
   Without this, the bridge falls back to a Python-only path and the Enforce
   pillar silently degrades. Run `paperboard doctor` to verify.

@@ -10,7 +10,7 @@ Three install paths are provided. Choose the one that matches your setup.
 - Python 3.10+ on PATH (`pip install atv-paperboard`)
 - Node.js 18+ on PATH plus the `@google/design.md` lint binary:
   ```bash
-  npm install -g @google/design.md@0.1.1
+  npm install -g @google/design.md@0.2.0
   ```
   Without this, design lint silently degrades to a Python fallback. Run
   `paperboard doctor` to confirm `@google/design.md: 0.1.1` and
