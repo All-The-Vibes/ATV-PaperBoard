@@ -12,6 +12,6 @@
     "lint:artifacts": "impeccable detect examples/output"
   },
   "devDependencies": {
-    "impeccable": "^2.1.9"
+    "impeccable": "^3.2.1"
   }
 }
